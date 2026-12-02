@@ -1084,6 +1084,12 @@ export function App({
     review.moveLineCursor(delta);
   };
 
+  /** Switch the current line between the old and new sides of a split edit row. */
+  const switchDiffSide = () => {
+    if (cursorLine === "off") return;
+    review.switchLineCursorSide();
+  };
+
   const maxCodeHorizontalOffset = useMemo(() => {
     // Wrapped rows never consume the horizontal offset. Avoid scanning every code line—especially
     // long Unicode lines—until nowrap mode actually needs a global horizontal extent.
@@ -1550,6 +1556,7 @@ export function App({
         scrollCodeToBoundary,
         scrollDiff,
         stepDiffLine,
+        switchDiffSide,
         selectCursorLine,
         selectLayoutMode,
         hasVisualSelection: () => selectionActionsRef.current?.hasSelection() ?? false,

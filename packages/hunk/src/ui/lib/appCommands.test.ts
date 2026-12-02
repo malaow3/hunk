@@ -66,6 +66,7 @@ function createTestCommands(
     scrollDiff: record("scrollDiff"),
     selectCursorLine: record("selectCursorLine"),
     stepDiffLine: record("stepDiffLine"),
+    switchDiffSide: record("switchDiffSide"),
     selectLayoutMode: record("selectLayoutMode"),
     saveDraftNote: record("saveDraftNote"),
     startUserNote: record("startUserNote"),
@@ -168,6 +169,8 @@ describe("built-in command chords", () => {
       "scrollDiff:-1,half",
       "scrollDiff:-1,half",
     ]);
+    expect(press({ name: "x", sequence: "x" })).toBe("hunk.review.switchSide");
+    expect(ran.at(-1)).toBe("switchDiffSide");
   });
 
   test("shifted and unshifted forms stay separate commands", () => {

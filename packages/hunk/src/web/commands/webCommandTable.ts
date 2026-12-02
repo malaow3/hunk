@@ -85,6 +85,9 @@ export const WEB_COMMAND_SUPPORT = {
   "hunk.review.halfPageUp": IMPLEMENTED,
   "hunk.review.stepDown": IMPLEMENTED,
   "hunk.review.stepUp": IMPLEMENTED,
+  "hunk.review.switchSide": terminalOnly(
+    "Switches the terminal's line cursor between split sides; the page has no line cursor.",
+  ),
   "hunk.review.scrollCodeLeft": IMPLEMENTED,
   "hunk.review.scrollCodeRight": IMPLEMENTED,
   "hunk.review.scrollCodeToStart": terminalOnly("Scrolls to the terminal's current line boundary; the page has no line cursor."),

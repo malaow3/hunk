@@ -333,6 +333,14 @@ const BUILTIN_COMMANDS = [
     publicToExtensions: true,
   },
   {
+    id: "hunk.review.switchSide",
+    title: "Switch sides on a split line",
+    category: "review",
+    defaultKeys: ["x"],
+    locus: "client-local",
+    publicToExtensions: true,
+  },
+  {
     id: "hunk.review.scrollCodeLeft",
     title: "Scroll code left",
     category: "review",

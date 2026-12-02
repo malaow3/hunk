@@ -146,6 +146,7 @@ export interface BuildAppCommandsOptions {
   scrollCodeToBoundary: (boundary: "start" | "end") => void;
   scrollDiff: (delta: number, unit: ScrollUnit) => void;
   stepDiffLine: (delta: number) => void;
+  switchDiffSide: () => void;
   selectCursorLine: (style: CursorLine) => void;
   selectLayoutMode: (mode: LayoutMode) => void;
   hasVisualSelection?: () => boolean;
@@ -258,6 +259,7 @@ function builtinCommandHandlers(
     "hunk.review.halfPageUp": { run: (_key, count) => options.scrollDiff(-count, "half") },
     "hunk.review.stepDown": { run: (_key, count) => options.stepDiffLine(count) },
     "hunk.review.stepUp": { run: (_key, count) => options.stepDiffLine(-count) },
+    "hunk.review.switchSide": { run: () => options.switchDiffSide() },
     "hunk.review.scrollCodeLeft": {
       run: (key, count) =>
         options.scrollCodeHorizontally(
@@ -403,6 +405,7 @@ const NOOP_COMMAND_OPTIONS: BuildAppCommandsOptions = (() => {
     scrollCodeToBoundary: noop,
     scrollDiff: noop,
     stepDiffLine: noop,
+    switchDiffSide: noop,
     selectCursorLine: noop,
     selectLayoutMode: noop,
     hasVisualSelection: () => false,

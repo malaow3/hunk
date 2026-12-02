@@ -27,6 +27,11 @@ export const HELP_SECTIONS: readonly HelpSectionSpec[] = [
         commandIds: ["hunk.review.stepUp", "hunk.review.stepDown"],
         description: "move through lines and notes",
       },
+      {
+        commandIds: ["hunk.review.switchSide"],
+        description: "switch sides on a split line",
+        terminalOnly: true,
+      },
       { commandIds: ["hunk.review.pageDown"], description: "page down" },
       { commandIds: ["hunk.review.pageUp"], description: "page up" },
       {

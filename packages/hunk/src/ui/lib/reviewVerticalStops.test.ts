@@ -7,6 +7,7 @@ import { resolveTheme } from "../themes";
 import {
   buildReviewVerticalStops,
   createReviewVerticalStopStabilizer,
+  findAlternateReviewVerticalStop,
   findNextReviewNoteStop,
   findNextReviewVerticalStop,
 } from "./reviewVerticalStops";
@@ -73,6 +74,12 @@ describe("review vertical stops", () => {
     const row2Old = findNextReviewVerticalStop(stops, row1Old, 1)!;
     expect(stopLabel(row2Old)).toBe("line:old:3");
     expect(stopLabel(findNextReviewVerticalStop(stops, row2Old, -1)!)).toBe("line:old:2");
+
+    // Switching sides toggles between old and new on a two-sided split row, and no-ops elsewhere.
+    const switchedToNew = findAlternateReviewVerticalStop(stops, row1Old)!;
+    expect(stopLabel(switchedToNew)).toBe("line:new:2");
+    expect(stopLabel(findAlternateReviewVerticalStop(stops, switchedToNew)!)).toBe("line:old:2");
+    expect(findAlternateReviewVerticalStop(stops, fromContext)).toBeNull();
   });
 
   test("places semantic roots and replies after their rendered source line", () => {

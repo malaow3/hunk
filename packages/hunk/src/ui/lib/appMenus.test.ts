@@ -53,6 +53,7 @@ function createTestCommands(overrides: Partial<BuildAppCommandsOptions> = {}) {
     scrollDiff: noop,
     selectCursorLine: noop,
     stepDiffLine: noop,
+    switchDiffSide: noop,
     selectLayoutMode: noop,
     saveDraftNote: noop,
     startUserNote: noop,

@@ -184,6 +184,19 @@ export function findNextReviewVerticalStop(
   return resolveStopForSide(nextStop, preferredSide);
 }
 
+/** Switch to the other side of the current split row when both sides have edits. */
+export function findAlternateReviewVerticalStop(
+  stops: ReviewVerticalStop[],
+  current: ReviewVerticalStop | null,
+): ReviewVerticalStop | null {
+  if (current?.kind !== "line" || stops.length === 0) return null;
+  const currentIndex = reviewVerticalStopIndexes(stops).get(reviewVerticalStopId(current)) ?? -1;
+  if (currentIndex < 0) return null;
+  const stop = stops[currentIndex];
+  if (!stop || stop.kind !== "line" || !stop.alternateCursor) return null;
+  return resolveStopForSide(stop, current.cursor.target.side === "old" ? "new" : "old");
+}
+
 /** Move only between semantic note stops using the active surface's rendered order. */
 export function findNextReviewNoteStop(
   stops: ReviewVerticalStop[],

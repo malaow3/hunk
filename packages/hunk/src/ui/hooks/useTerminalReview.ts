@@ -91,6 +91,7 @@ import {
 } from "../lib/lineCursors";
 import {
   EMPTY_REVIEW_VERTICAL_STOPS,
+  findAlternateReviewVerticalStop,
   findNextReviewNoteStop,
   findNextReviewVerticalStop,
   type ReviewVerticalStop,
@@ -210,6 +211,7 @@ export interface TerminalReview {
   /** Adopt the hunk a viewport settled on, without asking any viewport to move. */
   anchorSelection: (fileId: string, hunkIndex: number) => void;
   moveLineCursor: (delta: number) => void;
+  switchLineCursorSide: () => void;
   /** Select a visible semantic note without moving the viewport. */
   activateNote: (noteId: string) => void;
   /** Step only between semantic note cards in their rendered order. */
@@ -853,6 +855,15 @@ export function useTerminalReview({
     [currentReviewVerticalStop, focusReviewNoteStop, reviewVerticalStops, revealLineCursor],
   );
 
+  /** Switch to the other side of the current split row when both sides have edits. */
+  const switchLineCursorSide = useCallback(() => {
+    const next = findAlternateReviewVerticalStop(
+      reviewVerticalStops,
+      currentReviewVerticalStop(),
+    );
+    if (next?.kind === "line") revealLineCursor(next.cursor);
+  }, [currentReviewVerticalStop, reviewVerticalStops, revealLineCursor]);
+
   /** Move only through note cards, using the active presentation's visual order. */
   const moveNoteCursor = useCallback(
     (delta: number) => {
@@ -1239,6 +1250,7 @@ export function useTerminalReview({
     cancelDraftNote,
     clearLiveComments,
     moveLineCursor,
+    switchLineCursorSide,
     moveNoteCursor,
     moveSelection,
     navigateToLocation,

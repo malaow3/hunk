@@ -230,6 +230,53 @@ describe("current line highlight", () => {
     }
   });
 
+  test("switches sides on a split edit row with x", async () => {
+    const setup = await renderCursorLineApp("row", "split");
+    const plain = await renderCursorLineApp("off", "split");
+
+    const splitBetaBackgrounds = (app: Awaited<ReturnType<typeof testRender>>) => {
+      for (const line of app.captureSpans().lines) {
+        const text = line.spans.map((span) => span.text).join("");
+        if (!text.includes("22222")) continue;
+        const betaSpans = line.spans.filter((span) => span.text.includes("beta"));
+        if (betaSpans.length >= 2) {
+          const left = betaSpans[0]!;
+          const right = betaSpans.at(-1)!;
+          return {
+            left: { r: left.bg.r, g: left.bg.g, b: left.bg.b },
+            right: { r: right.bg.r, g: right.bg.g, b: right.bg.b },
+          };
+        }
+      }
+      throw new Error("No split edited beta row found.");
+    };
+
+    try {
+      const plainBg = splitBetaBackgrounds(plain);
+
+      // Stepping down from the context row lands on the new (right) side of the edited row.
+      await act(async () => {
+        await setup.mockInput.typeText("j");
+      });
+      await flush(setup);
+      expect(splitBetaBackgrounds(setup).right).not.toEqual(plainBg.right);
+      expect(splitBetaBackgrounds(setup).left).toEqual(plainBg.left);
+
+      // Pressing x switches the cursor highlight to the old (left) side of the same split row.
+      await act(async () => {
+        await setup.mockInput.typeText("x");
+      });
+      await flush(setup);
+      expect(splitBetaBackgrounds(setup).left).not.toEqual(plainBg.left);
+      expect(splitBetaBackgrounds(setup).right).toEqual(plainBg.right);
+    } finally {
+      await act(async () => {
+        setup.renderer.destroy();
+        plain.renderer.destroy();
+      });
+    }
+  });
+
   test("marks a wrapped CJK row through the chunk renderer", async () => {
     const marked = await renderWrappedCursorLineApp("row");
     const plain = await renderWrappedCursorLineApp("off");
