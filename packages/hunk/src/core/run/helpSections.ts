@@ -56,6 +56,10 @@ export const HELP_SECTIONS: readonly HelpSectionSpec[] = [
       },
       { commandIds: ["hunk.review.jumpToTop"], description: "jump to start" },
       { commandIds: ["hunk.review.jumpToBottom"], description: "jump to end" },
+      {
+        commandIds: ["hunk.review.scrollCodeToStart", "hunk.review.scrollCodeToEnd"],
+        description: "current line start / end",
+      },
     ],
   },
   {

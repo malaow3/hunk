@@ -561,4 +561,42 @@ describe("clampLineCursorToViewport", () => {
       }),
     ).toEqual(cursors[2]!);
   });
+
+  test("preserves the current side when clamping onto a split row with edits on both sides", () => {
+    const splitFile = createTestDiffFile({
+      id: "split",
+      path: "split.ts",
+      before: lines("a", "b", "c", "d"),
+      after: lines("A", "B", "C", "D"),
+      context: 0,
+    });
+    const geometry = measureDiffSectionGeometry(splitFile, "split", true, theme);
+    const splitCursors = buildLineCursors([splitFile], [geometry]);
+    const splitBoundsOf = (cursor: LineCursor) => {
+      const bounds = geometry.rowBoundsByStableKey.get(cursor.stableKey);
+      return bounds ? { top: bounds.top, height: bounds.height } : undefined;
+    };
+
+    // Scrolling down while on the new side lands on the new side of the top visible split row.
+    expect(
+      clampLineCursorToViewport({
+        boundsOf: splitBoundsOf,
+        current: splitCursors[1]!, // new:1 (top: 1, below the hunk header at top: 0)
+        cursors: splitCursors,
+        scrollTop: 2,
+        viewportHeight: 2,
+      })?.target,
+    ).toEqual({ side: "new", line: 2 });
+
+    // Scrolling up while on the old side lands on the old side of the bottom visible split row.
+    expect(
+      clampLineCursorToViewport({
+        boundsOf: splitBoundsOf,
+        current: splitCursors[6]!, // old:4 (top: 4)
+        cursors: splitCursors,
+        scrollTop: 1,
+        viewportHeight: 2,
+      })?.target,
+    ).toEqual({ side: "old", line: 2 });
+  });
 });

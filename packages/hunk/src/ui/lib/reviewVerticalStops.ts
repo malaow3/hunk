@@ -8,7 +8,12 @@ import type { DiffSectionGeometry } from "../diff/diffSectionGeometry";
 import type { LineCursor } from "./lineCursors";
 
 export type ReviewVerticalStop =
-  | { kind: "line"; cursor: LineCursor }
+  | {
+      kind: "line";
+      cursor: LineCursor;
+      /** Other side's cursor on the same split row, when both sides have edits. */
+      alternateCursor?: LineCursor;
+    }
   | {
       kind: "note";
       fileId: string;
@@ -26,6 +31,21 @@ function reviewVerticalStopId(stop: ReviewVerticalStop) {
   return stop.kind === "line"
     ? `line\u0000${stop.cursor.fileId}\u0000${stop.cursor.stableKey}`
     : `note\u0000${stop.fileId}\u0000${stop.noteId}`;
+}
+
+/** Identify every cursor key that maps to one visual stop. */
+function reviewVerticalStopKeys(stop: ReviewVerticalStop) {
+  if (stop.kind === "note") {
+    return [`note\u0000${stop.fileId}\u0000${stop.noteId}`];
+  }
+
+  const keys = [`line\u0000${stop.cursor.fileId}\u0000${stop.cursor.stableKey}`];
+  if (stop.alternateCursor) {
+    keys.push(
+      `line\u0000${stop.alternateCursor.fileId}\u0000${stop.alternateCursor.stableKey}`,
+    );
+  }
+  return keys;
 }
 
 /** Flatten canonical measured rows into source-line and semantic-note stops. */
@@ -66,9 +86,17 @@ export function buildReviewVerticalStops(
         bounds.stableKey,
         ...bounds.stableKeys.filter((key) => key !== bounds.stableKey),
       ];
+      const rowCursors: LineCursor[] = [];
       for (const stableKey of stableKeys) {
         const cursor = lineCursorByKey.get(`${file.id}\u0000${stableKey}`);
-        if (cursor) stops.push({ kind: "line", cursor });
+        if (cursor) rowCursors.push(cursor);
+      }
+      if (rowCursors.length > 0) {
+        stops.push({
+          kind: "line",
+          cursor: rowCursors[0]!,
+          ...(rowCursors[1] ? { alternateCursor: rowCursors[1] } : {}),
+        });
       }
     }
 
@@ -82,9 +110,14 @@ export function reuseEquivalentReviewVerticalStops(
   next: ReviewVerticalStop[],
 ) {
   return previous.length === next.length &&
-    next.every(
-      (stop, index) => reviewVerticalStopId(stop) === reviewVerticalStopId(previous[index]!),
-    )
+    next.every((stop, index) => {
+      const prior = previous[index]!;
+      return (
+        reviewVerticalStopId(stop) === reviewVerticalStopId(prior) &&
+        (stop.kind === "line" ? stop.alternateCursor?.stableKey : undefined) ===
+          (prior.kind === "line" ? prior.alternateCursor?.stableKey : undefined)
+      );
+    })
     ? previous
     : next;
 }
@@ -106,10 +139,32 @@ export function createReviewVerticalStopStabilizer() {
 function reviewVerticalStopIndexes(stops: ReviewVerticalStop[]) {
   let indexes = indexesByStopList.get(stops);
   if (!indexes) {
-    indexes = new Map(stops.map((stop, index) => [reviewVerticalStopId(stop), index]));
+    indexes = new Map();
+    for (let index = 0; index < stops.length; index += 1) {
+      for (const key of reviewVerticalStopKeys(stops[index]!)) {
+        indexes.set(key, index);
+      }
+    }
     indexesByStopList.set(stops, indexes);
   }
   return indexes;
+}
+
+/** Pick the side of a split row that matches the caller's active side when both sides exist. */
+function resolveStopForSide(
+  stop: ReviewVerticalStop,
+  preferredSide: "old" | "new" | undefined,
+): ReviewVerticalStop {
+  if (
+    stop.kind === "line" &&
+    preferredSide &&
+    stop.alternateCursor &&
+    stop.cursor.target.side !== preferredSide &&
+    stop.alternateCursor.target.side === preferredSide
+  ) {
+    return { kind: "line", cursor: stop.alternateCursor, alternateCursor: stop.cursor };
+  }
+  return stop;
 }
 
 /** Move through mixed review stops, clamping at the first and last rendered target. */
@@ -123,7 +178,10 @@ export function findNextReviewVerticalStop(
   const currentIndex = currentId ? (reviewVerticalStopIndexes(stops).get(currentId) ?? -1) : -1;
   if (currentIndex < 0) return delta < 0 ? (stops.at(-1) ?? null) : (stops[0] ?? null);
   const nextIndex = Math.min(Math.max(currentIndex + delta, 0), stops.length - 1);
-  return stops[nextIndex] ?? null;
+  const nextStop = stops[nextIndex] ?? null;
+  if (!nextStop) return null;
+  const preferredSide = current?.kind === "line" ? current.cursor.target.side : undefined;
+  return resolveStopForSide(nextStop, preferredSide);
 }
 
 /** Move only between semantic note stops using the active surface's rendered order. */

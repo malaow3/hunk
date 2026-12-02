@@ -37,9 +37,43 @@ describe("review vertical stops", () => {
       });
 
       const stops = buildReviewVerticalStops([file], [geometry], cursors);
-      expect(stops).toEqual(cursors.map((cursor) => ({ kind: "line", cursor })));
+      if (layout === "unified") {
+        expect(stops).toEqual(cursors.map((cursor) => ({ kind: "line", cursor })));
+      } else {
+        expect(stops).toEqual([
+          { kind: "line", cursor: cursors[0]!, alternateCursor: cursors[1]! },
+          { kind: "line", cursor: cursors[2]! },
+        ]);
+      }
     });
   }
+
+  test("steps one visual row at a time in split layout without swapping sides", () => {
+    const file = createTestDiffFile({
+      before: lines("one", "two", "three", "four"),
+      after: lines("one", "TWO", "THREE", "four"),
+      context: 1,
+    });
+    const geometry = measureDiffSectionGeometry(file, "split", true, theme, [], 80);
+    const cursors = buildLineCursors([file], [geometry]);
+    const stops = buildReviewVerticalStops([file], [geometry], cursors);
+
+    // Starting on a context row (new side) stays on the new side across both edited rows.
+    const fromContext = stops[0]!;
+    const row1New = findNextReviewVerticalStop(stops, fromContext, 1)!;
+    expect(stopLabel(row1New)).toBe("line:new:2");
+    const row2New = findNextReviewVerticalStop(stops, row1New, 1)!;
+    expect(stopLabel(row2New)).toBe("line:new:3");
+    const row3Context = findNextReviewVerticalStop(stops, row2New, 1)!;
+    expect(stopLabel(row3Context)).toBe("line:new:4");
+
+    // Starting on the old side of an edited row stays on the old side across adjacent edits.
+    const row1Old = { kind: "line" as const, cursor: cursors[1]! };
+    expect(stopLabel(row1Old)).toBe("line:old:2");
+    const row2Old = findNextReviewVerticalStop(stops, row1Old, 1)!;
+    expect(stopLabel(row2Old)).toBe("line:old:3");
+    expect(stopLabel(findNextReviewVerticalStop(stops, row2Old, -1)!)).toBe("line:old:2");
+  });
 
   test("places semantic roots and replies after their rendered source line", () => {
     const file = createTestDiffFile({

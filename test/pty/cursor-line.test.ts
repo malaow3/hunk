@@ -124,11 +124,11 @@ describe("PTY current line", () => {
       expect(clickedLens).toContain("export const line05 = 5;");
       expect(clicked).not.toContain("Copied selection to clipboard");
 
-      // The old-side cursor steps to the same row's new side before advancing to line 6.
+      // Stepping down from an old-side split line advances to the next row on the old side.
       await session.press("down");
       const stepped = await session.text({ immediate: true });
       const steppedLens = stepped.split("Current line").at(-1) ?? "";
-      expect(steppedLens).toContain("export const line05 = 5;");
+      expect(steppedLens).toContain("export const line06 = 6;");
 
       await session.press("pagedown");
       const scrolled = await session.text({ immediate: true });

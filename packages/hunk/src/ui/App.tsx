@@ -61,10 +61,12 @@ import { DiffPane, type ReviewSelectionActionsHandle } from "./components/panes/
 import { ExtensionPaneHost } from "./components/panes/ExtensionPane";
 import { PaneDivider } from "./components/panes/PaneDivider";
 import {
+  codeLineBoundaryOffset,
   findMaxLineNumber,
   maxFileCodeLineWidth,
   resolveCodeViewportWidth,
 } from "./diff/codeColumns";
+import { cursorPatchLine } from "./diff/cursorCodeLine";
 import { useAppKeyboardShortcuts } from "./hooks/useAppKeyboardShortcuts";
 import { useIntermediateRenderAfterMount } from "./hooks/useIntermediateRenderAfterMount";
 import { useCurrentReviewRefreshController } from "./hooks/useCurrentReviewRefreshController";
@@ -1114,6 +1116,28 @@ export function App({
     [maxCodeHorizontalOffset, wrapLines],
   );
 
+  /** Reveal column zero or the selected line's last non-whitespace code column. */
+  const scrollCodeToBoundary = useCallback(
+    (boundary: "start" | "end") => {
+      if (wrapLines) return;
+      if (boundary === "start") {
+        setCodeHorizontalOffset(0);
+        return;
+      }
+      const cursor = cursorLine === "off" ? null : review.getLineCursor();
+      const file = cursor && filteredFiles.find((candidate) => candidate.id === cursor.fileId);
+      const source = file && review.sourceStatusByFileId[file.id];
+      const line = file && cursor
+        ? cursorPatchLine(file, cursor, source?.kind === "loaded" ? source.text : undefined)
+        : undefined;
+      if (line === undefined) return;
+      setCodeHorizontalOffset(
+        clamp(codeLineBoundaryOffset(line, boundary, codeViewportWidth, tabWidth), 0, maxCodeHorizontalOffset),
+      );
+    },
+    [codeViewportWidth, cursorLine, filteredFiles, maxCodeHorizontalOffset, review.getLineCursor, review.sourceStatusByFileId, tabWidth, wrapLines],
+  );
+
   /** Preserve the current review position before changing the active diff layout. */
   const selectLayoutMode = useCallback(
     (mode: LayoutMode) => {
@@ -1523,6 +1547,7 @@ export function App({
         requestQuit,
         resolvedKeys: resolvedCommandKeys,
         scrollCodeHorizontally,
+        scrollCodeToBoundary,
         scrollDiff,
         stepDiffLine,
         selectCursorLine,

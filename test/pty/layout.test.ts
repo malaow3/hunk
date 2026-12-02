@@ -883,7 +883,7 @@ export default function (hunk) {
 
       const auto = await harness.pressAndWaitForSnapshot(
         session,
-        "0",
+        "3",
         (text) => /▌.*▌/.test(text) && harness.countMatches(text, /alpha\.ts/g) >= 2,
         5_000,
       );
@@ -988,6 +988,41 @@ export default function (hunk) {
 
       expect(restored).toContain("this is a very long");
       expect(restored).not.toContain("ge';");
+    } finally {
+      session.close();
+    }
+  });
+
+  test("h/l scroll code and 0/$ follow the current line in a real PTY", async () => {
+    const fixture = harness.createLongWrapFilePair();
+    const session = await harness.launchHunk({
+      args: ["diff", "--files", fixture.before, fixture.after, "--mode", "split", "--no-wrap"],
+      cols: 102,
+      rows: 20,
+    });
+
+    try {
+      const initial = await session.waitForText(/View\s+Navigate\s+Agent\s+Help/, {
+        timeout: 15_000,
+      });
+      expect(initial).toContain("this is a very long");
+      await harness.ensureKeyboardIsLive(session);
+
+      // The deletion is short, so its end must not jump to the longer addition's end.
+      await session.type("$");
+      expect(await session.text({ immediate: true })).toContain("this is a very long");
+
+      await session.type("j$");
+      await harness.waitForSnapshot(session, (text) => text.includes("ge';") && !text.includes("this is a very long"), 5_000);
+
+      await session.type("0");
+      await harness.waitForSnapshot(session, (text) => text.includes("this is a very long") && !text.includes("ge';"), 5_000);
+
+      await session.type("l".repeat(64));
+      await harness.waitForSnapshot(session, (text) => text.includes("ge';"), 5_000);
+
+      await session.type("h".repeat(64));
+      await harness.waitForSnapshot(session, (text) => text.includes("this is a very long"), 5_000);
     } finally {
       session.close();
     }

@@ -354,5 +354,30 @@ export function clampLineCursorToViewport({
         boundsOf,
         (bounds) => bounds.top + bounds.height > viewportBottom,
       ) - 1;
-  return cursors[Math.min(Math.max(index, 0), cursors.length - 1)] ?? null;
+  const clampedIndex = Math.min(Math.max(index, 0), cursors.length - 1);
+  const candidate = cursors[clampedIndex] ?? null;
+  if (!candidate || !current || candidate.target.side === current.target.side) {
+    return candidate;
+  }
+
+  // Split rows with edits on both sides place old then new at the same vertical bounds.
+  // Keep the reviewer's current side instead of flipping to old at the top and new at the bottom.
+  const candidateBounds = boundsOf(candidate);
+  if (!candidateBounds) {
+    return candidate;
+  }
+
+  const sibling = scrolledPastAbove ? cursors[clampedIndex + 1] : cursors[clampedIndex - 1];
+  if (sibling && sibling.target.side === current.target.side) {
+    const siblingBounds = boundsOf(sibling);
+    if (
+      siblingBounds &&
+      siblingBounds.top === candidateBounds.top &&
+      siblingBounds.height === candidateBounds.height
+    ) {
+      return sibling;
+    }
+  }
+
+  return candidate;
 }
