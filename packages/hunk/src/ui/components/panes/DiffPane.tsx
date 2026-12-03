@@ -288,6 +288,18 @@ const EMPTY_EXPANDED_GAPS_BY_FILE_ID: Record<string, ReadonlySet<string>> = {};
 const EMPTY_FILE_VIEWS: ReadonlyMap<string, ResolvedFileViewLayout> = new Map();
 const EMPTY_LINE_HIGHLIGHTS: ReadonlyMap<string, readonly ValidatedLineHighlight[]> = new Map();
 const EMPTY_SOURCE_STATUS_BY_FILE_ID: Record<string, FileSourceStatus> = {};
+const EMPTY_VIEWED_FILE_IDS: ReadonlySet<string> = new Set();
+const EMPTY_FOLDED_SECTION_GEOMETRY: DiffSectionGeometry = {
+  bodyHeight: 0,
+  hunkAnchorRows: new Map(),
+  hunkBounds: new Map(),
+  hunkSpans: [],
+  lineNumberDigits: 1,
+  plannedRows: [],
+  rowBounds: [],
+  rowBoundsByKey: new Map(),
+  rowBoundsByStableKey: new Map(),
+};
 const NOOP_TOGGLE_GAP = () => {};
 
 /** Render the main multi-file review stream. */
@@ -328,6 +340,7 @@ export function DiffPane({
   showLineNumbers,
   showHunkHeaders,
   sourceStatusByFileId = EMPTY_SOURCE_STATUS_BY_FILE_ID,
+  viewedFileIds = EMPTY_VIEWED_FILE_IDS,
   tabWidth = DEFAULT_TAB_WIDTH,
   fileGap = DEFAULT_FILE_GAP,
   hunkGap = DEFAULT_HUNK_GAP,
@@ -366,6 +379,7 @@ export function DiffPane({
   onFileViewRowFailure,
   onScrollCodeHorizontally = () => {},
   onSelectFile,
+  onToggleFileViewed,
   onToggleGap = NOOP_TOGGLE_GAP,
   onLineCursorsChange,
   onReviewVerticalStopsChange,
@@ -422,6 +436,8 @@ export function DiffPane({
   showLineNumbers: boolean;
   showHunkHeaders: boolean;
   sourceStatusByFileId?: Record<string, FileSourceStatus>;
+  /** Files marked viewed (drawn with a checkmark and folded to their header row). */
+  viewedFileIds?: ReadonlySet<string>;
   tabWidth?: number;
   fileGap?: number;
   hunkGap?: number;
@@ -465,6 +481,7 @@ export function DiffPane({
   onFileViewRowFailure?: (failure: FileViewRowFailure) => void;
   onScrollCodeHorizontally?: (delta: number) => void;
   onSelectFile: (fileId: string) => void;
+  onToggleFileViewed?: (fileId: string) => void;
   onToggleGap?: (fileId: string, gapKey: string) => void;
   onLineCursorsChange?: (cursors: LineCursor[]) => void;
   onReviewVerticalStopsChange?: (stops: ReviewVerticalStop[]) => void;
@@ -1099,6 +1116,9 @@ export function DiffPane({
   const baseSectionGeometry = useMemo(
     () =>
       files.map((file) => {
+        if (viewedFileIds.has(file.id)) {
+          return EMPTY_FOLDED_SECTION_GEOMETRY;
+        }
         const plannedFileView = fileViewRenderPlans.get(file.id);
         if (plannedFileView) {
           return measureFileViewGeometry({
@@ -1137,6 +1157,7 @@ export function DiffPane({
       sourceStatusByFileId,
       tabWidth,
       theme,
+      viewedFileIds,
       visibleHunkIndexesByFileId,
       wrapLines,
     ],
@@ -1151,7 +1172,7 @@ export function DiffPane({
   const sectionGeometry = useMemo(
     () =>
       files.map((file, index) => {
-        if (fileViewRenderPlans.has(file.id)) {
+        if (viewedFileIds.has(file.id) || fileViewRenderPlans.has(file.id)) {
           return baseSectionGeometry[index]!;
         }
         const notes = allAgentNotesByFile.get(file.id) ?? EMPTY_VISIBLE_AGENT_NOTES;
@@ -1189,6 +1210,7 @@ export function DiffPane({
       sourceStatusByFileId,
       tabWidth,
       theme,
+      viewedFileIds,
       visibleHunkIndexesByFileId,
       wrapLines,
     ],
@@ -1934,6 +1956,9 @@ export function DiffPane({
   /** The bodyTop of the currently selected file's section layout, used to floor hunk reveal scroll targets so they never cross above the owning file boundary. */
   const selectedFileBodyTop =
     selectedFileIndex >= 0 ? (fileSectionLayouts[selectedFileIndex]?.bodyTop ?? 0) : 0;
+  const selectedFileHeaderTop =
+    selectedFileIndex >= 0 ? (fileSectionLayouts[selectedFileIndex]?.headerTop ?? 0) : 0;
+  const selectedFileFolded = Boolean(selectedFileId && viewedFileIds.has(selectedFileId));
 
   /**
    * Report whether the align has landed as far as the rest of this pane can observe it.
@@ -2359,6 +2384,17 @@ export function DiffPane({
         return;
       }
 
+      if (selectedFileFolded) {
+        const revealScrollTop = computeHunkRevealScrollTop({
+          hunkTop: selectedFileHeaderTop,
+          hunkHeight: 1,
+          preferredTopPadding,
+          viewportHeight,
+        });
+        scrollBox.scrollTo(clampReviewScrollTop(revealScrollTop, viewportHeight));
+        return;
+      }
+
       if (selectedAnchorId) {
         scrollBox.scrollChildIntoView(selectedAnchorId);
       }
@@ -2395,8 +2431,36 @@ export function DiffPane({
     selectedHunkIndex,
     selectedHunkRevealRequestId,
     selectedFileBodyTop,
+    selectedFileFolded,
+    selectedFileHeaderTop,
     selectedNoteHeight,
     selectedNoteTop,
+    suppressViewportSelectionSync,
+  ]);
+
+  const prevSelectedFileFoldedRef = useRef<{ fileId?: string; folded: boolean }>({
+    fileId: selectedFileId,
+    folded: selectedFileFolded,
+  });
+
+  useLayoutEffect(() => {
+    const previous = prevSelectedFileFoldedRef.current;
+    prevSelectedFileFoldedRef.current = { fileId: selectedFileId, folded: selectedFileFolded };
+    if (previous.fileId === selectedFileId && !previous.folded && selectedFileFolded) {
+      const scrollBox = scrollRef.current;
+      if (scrollBox && selectedFileHeaderTop < scrollBox.scrollTop) {
+        const viewportHeight = Math.max(scrollViewport.height, scrollBox.viewport.height ?? 0);
+        suppressViewportSelectionSync();
+        scrollBox.scrollTo(clampReviewScrollTop(selectedFileHeaderTop, viewportHeight));
+      }
+    }
+  }, [
+    clampReviewScrollTop,
+    scrollRef,
+    scrollViewport.height,
+    selectedFileFolded,
+    selectedFileHeaderTop,
+    selectedFileId,
     suppressViewportSelectionSync,
   ]);
 
@@ -2564,7 +2628,11 @@ export function DiffPane({
                 headerLabelWidth={headerLabelWidth}
                 headerStatsWidth={headerStatsWidth}
                 theme={theme}
+                viewed={viewedFileIds.has(pinnedHeaderFile.id)}
                 onSelect={() => onSelectFile(pinnedHeaderFile.id)}
+                onToggleViewed={
+                  onToggleFileViewed ? () => onToggleFileViewed(pinnedHeaderFile.id) : undefined
+                }
               />
             </box>
           ) : null}
@@ -2635,7 +2703,8 @@ export function DiffPane({
                         }
                         shouldLoadHighlight={
                           (!wrapLines || initialWrappedRenderWindowWarmed) &&
-                          highlightPrefetchFileIds.has(file.id)
+                          highlightPrefetchFileIds.has(file.id) &&
+                          !viewedFileIds.has(file.id)
                         }
                         sectionGeometry={sectionGeometry[index]}
                         separatorWidth={separatorWidth}
@@ -2646,9 +2715,14 @@ export function DiffPane({
                         sourceStatus={sourceStatusByFileId[file.id]}
                         tabWidth={tabWidth}
                         hunkGap={hunkGap}
+                        viewed={viewedFileIds.has(file.id)}
+                        folded={viewedFileIds.has(file.id)}
                         visibleHunkIndexes={visibleHunkIndexesByFileId?.get(file.id)}
                         wrapLines={wrapLines}
                         theme={theme}
+                        onToggleViewed={
+                          onToggleFileViewed ? () => onToggleFileViewed(file.id) : undefined
+                        }
                         hoverActive={hoveredFileId === null || hoveredFileId === file.id}
                         hoverClearSignal={
                           addNoteHoverClearFileId === file.id ? addNoteHoverClearSignal : 0

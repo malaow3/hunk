@@ -2975,4 +2975,50 @@ describe("useTerminalReview", () => {
       });
     }
   });
+
+  test("toggleFileViewed marks and unmarks the selected file and skips folded hunks", async () => {
+    const { controllerRef, setup } = await renderTerminalReview([
+      createThreeHunkFile("alpha", "alpha.ts"),
+      createThreeHunkFile("beta", "beta.ts"),
+    ]);
+
+    try {
+      await flush(setup);
+      expect(expectValue(controllerRef.current).selectedFileId).toBe("alpha");
+      expect(expectValue(controllerRef.current).viewedFileIds.has("alpha")).toBe(false);
+
+      await act(async () => {
+        expectValue(controllerRef.current).toggleFileViewed();
+      });
+      await flush(setup);
+
+      expect(expectValue(controllerRef.current).viewedFileIds.has("alpha")).toBe(true);
+      expect(expectValue(controllerRef.current).selectedFileId).toBe("alpha");
+
+      // Hunk navigation skips the folded file and lands on beta's first hunk.
+      await act(async () => {
+        expectValue(controllerRef.current).moveSelection("hunk", 1);
+      });
+      await flush(setup);
+      expect(expectValue(controllerRef.current).selectedFileId).toBe("beta");
+      expect(expectValue(controllerRef.current).selectedHunkIndex).toBe(0);
+
+      // File navigation still lands on the folded file so it can be un-marked.
+      await act(async () => {
+        expectValue(controllerRef.current).moveSelection("file", -1);
+      });
+      await flush(setup);
+      expect(expectValue(controllerRef.current).selectedFileId).toBe("alpha");
+
+      await act(async () => {
+        expectValue(controllerRef.current).toggleFileViewed();
+      });
+      await flush(setup);
+      expect(expectValue(controllerRef.current).viewedFileIds.has("alpha")).toBe(false);
+    } finally {
+      await act(async () => {
+        setup.renderer.destroy();
+      });
+    }
+  });
 });

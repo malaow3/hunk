@@ -31,6 +31,7 @@ import {
   selectActiveEditableReviewNoteId,
   selectActiveRemovableReviewNote,
   selectActiveReplyableReviewNoteId,
+  selectIsReviewFileViewed,
   selectNormalizedSelection,
   selectReviewGapForSelection,
 } from "../review/selectors";
@@ -65,7 +66,9 @@ export type AppCommandReviewEffect =
   /** Delete or dismiss the active stored leaf note. */
   | { kind: "notes/remove-active" }
   /** Flip the gap the shared policy says this selection reaches. */
-  | { kind: "expansion/toggle-selected-gap" };
+  | { kind: "expansion/toggle-selected-gap" }
+  /** Mark the selected file viewed, or clear its viewed mark. */
+  | { kind: "files/toggle-viewed" };
 
 export interface AppCommandCatalogEntry {
   /** Stable canonical identifier, `hunk.<category>.<name>` for every built-in. */
@@ -556,6 +559,16 @@ const BUILTIN_COMMANDS = [
     closesMenu: true,
   },
   {
+    id: "hunk.review.toggleViewed",
+    title: "Mark the selected file viewed, or clear its mark",
+    category: "review",
+    defaultKeys: ["V"],
+    locus: "semantic",
+    review: { kind: "files/toggle-viewed" },
+    publicToExtensions: true,
+    closesMenu: true,
+  },
+  {
     id: "hunk.review.editSelectedFile",
     title: "Open the selected file in your editor",
     category: "review",
@@ -776,6 +789,15 @@ export function lowerAppCommandToReviewIntent(
     case "expansion/toggle-selected-gap": {
       const target = selectReviewGapForSelection(state);
       return target ? { type: "expansion/toggle", ...target } : undefined;
+    }
+    case "files/toggle-viewed": {
+      const { fileKey } = selectNormalizedSelection(state);
+      if (fileKey === null) return undefined;
+      return {
+        type: "files/set-viewed",
+        fileKey,
+        viewed: !selectIsReviewFileViewed(state, fileKey),
+      };
     }
     case undefined:
       return undefined;

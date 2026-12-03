@@ -162,6 +162,7 @@ Review and shared commands:
 | `hunk.review.stepUp`                           | Move up one line or note                       | `up`, `k`                    |
 | `hunk.review.switchSide`                       | Switch sides on a split line                   | `x`                          |
 | `hunk.review.toggleHunkGap`                    | Expand or collapse the selected context        | `z`                          |
+| `hunk.review.toggleViewed`                     | Mark the selected file viewed, or clear mark   | `V`                          |
 | `hunk.search.find`                             | Search diff content                            | `/`                          |
 | `hunk.search.next`                             | Next search match                              | `n`                          |
 | `hunk.search.previous`                         | Previous search match                          | `N`                          |

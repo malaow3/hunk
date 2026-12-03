@@ -128,6 +128,12 @@ export const WEB_COMMAND_SUPPORT = {
     "Decides what a terminal copy includes; browser copies are native.",
   ),
   "hunk.review.toggleHunkGap": IMPLEMENTED,
+  "hunk.review.toggleViewed": {
+    kind: "deferred",
+    until: "renderer",
+    reason:
+      "The browser page handles viewed marks via hunk.web.toggleViewed with per-browser change memory.",
+  },
   "hunk.review.editSelectedFile": hostOnly("Opens $EDITOR on the host."),
   "hunk.review.previousHunk": IMPLEMENTED,
   "hunk.review.nextHunk": IMPLEMENTED,

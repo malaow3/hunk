@@ -3771,13 +3771,13 @@ describe("UI components", () => {
     const frame = await captureFrame(
       <HelpDialog
         commands={builtinCommandMatchProbes()}
-        terminalHeight={41}
+        terminalHeight={42}
         terminalWidth={76}
         theme={theme}
         onClose={() => {}}
       />,
       76,
-      41,
+      42,
     );
 
     const expectedRows = [
@@ -3806,6 +3806,7 @@ describe("UI components", () => {
       "# / w / m / M            lines / wrap / metadata / menu",
       "e                        open file in $EDITOR",
       "Review",
+      "V                        mark file viewed and fold",
       "c                        create review note",
       "Ctrl+S                   save draft note",
       "Tab                      toggle files/filter focus",
@@ -3893,13 +3894,13 @@ describe("UI components", () => {
     const frame = await captureFrame(
       <HelpDialog
         commands={builtinCommandMatchProbes(keys)}
-        terminalHeight={41}
+        terminalHeight={42}
         terminalWidth={76}
         theme={theme}
         onClose={() => {}}
       />,
       76,
-      41,
+      42,
     );
 
     expect(frame).toContain("Ctrl+X");
@@ -4673,6 +4674,46 @@ describe("UI components", () => {
         setup.renderer.destroy();
       });
     }
+  });
+
+  test("DiffPane folds viewed files to their header row with a checkmark", async () => {
+    const theme = resolveTheme("github-dark-default", null);
+    const files = [
+      createTestDiffFile("alpha", "src/alpha.ts", "const alpha = 1;\n", "const alpha = 2;\n"),
+      createTestDiffFile("beta", "src/beta.ts", "const beta = 1;\n", "const beta = 2;\n"),
+    ];
+
+    const scrollRef = createRef<ScrollBoxRenderable | null>();
+    const frame = await captureFrame(
+      <DiffPane
+        diffContentWidth={72}
+        files={files}
+        headerLabelWidth={48}
+        headerStatsWidth={16}
+        layout="unified"
+        scrollRef={scrollRef}
+        selectedFileId="alpha"
+        selectedHunkIndex={0}
+        separatorWidth={70}
+        showAgentNotes={false}
+        showHunkHeaders={true}
+        showLineNumbers={true}
+        viewedFileIds={new Set(["alpha"])}
+        theme={theme}
+        width={76}
+        height={20}
+        wrapLines={false}
+        wrapToggleScrollTop={null}
+        onSelectFile={() => {}}
+      />,
+      76,
+      20,
+    );
+
+    expect(frame).toContain("✓ src/alpha.ts");
+    expect(frame).not.toContain("const alpha = 2;");
+    expect(frame).toContain("src/beta.ts");
+    expect(frame).toContain("const beta = 2;");
   });
 
   test("App renders the menu bar and multi-file stream", async () => {

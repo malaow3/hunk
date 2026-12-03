@@ -1572,6 +1572,7 @@ export function App({
         toggleAgentNotes,
         toggleCopyDecorations,
         toggleFocusArea,
+        toggleFileViewed: () => review.toggleFileViewed(),
         toggleGapForSelectedHunk: review.toggleSelectedHunkGap,
         toggleHelp,
         toggleHunkHeaders,
@@ -1635,6 +1636,7 @@ export function App({
     copyDecorations,
     layoutMode,
     filesPaneVisible,
+    selectedFileViewed: selectedFile ? review.viewedFileIds.has(selectedFile.id) : false,
     showAgentNotes,
     showHelp,
     showHunkHeaders,
@@ -1944,6 +1946,7 @@ export function App({
             showLineNumbers={showLineNumbers}
             showHunkHeaders={showHunkHeaders}
             sourceStatusByFileId={review.sourceStatusByFileId}
+            viewedFileIds={review.viewedFileIds}
             tabWidth={tabWidth}
             fileGap={fileGap}
             hunkGap={hunkGap}
@@ -1983,6 +1986,7 @@ export function App({
             onActivateSurface={activateReview}
             onFileViewRowFailure={reportFileViewRowFailure}
             onSelectFile={jumpToFile}
+            onToggleFileViewed={(fileId) => review.toggleFileViewed(fileId)}
             onToggleGap={review.toggleGap}
             onViewportCenteredHunkChange={(fileId, hunkIndex) =>
               review.anchorSelection(fileId, hunkIndex)

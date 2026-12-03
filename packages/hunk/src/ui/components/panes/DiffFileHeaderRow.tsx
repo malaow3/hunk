@@ -7,7 +7,9 @@ interface DiffFileHeaderRowProps {
   headerLabelWidth: number;
   headerStatsWidth: number;
   theme: AppTheme;
+  viewed?: boolean;
   onSelect?: () => void;
+  onToggleViewed?: () => void;
 }
 
 /** Render one file header row in the review stream or sticky overlay. */
@@ -16,10 +18,16 @@ export function DiffFileHeaderRow({
   headerLabelWidth,
   headerStatsWidth,
   theme,
+  viewed = false,
   onSelect,
+  onToggleViewed,
 }: DiffFileHeaderRowProps) {
   const { additionsText, deletionsText } = fileHeaderStats(file);
-  const { filename, stateLabel } = fitFileHeaderLabel(file, headerLabelWidth);
+  const viewedPrefixWidth = viewed ? 2 : 0;
+  const { filename, stateLabel } = fitFileHeaderLabel(
+    file,
+    Math.max(0, headerLabelWidth - viewedPrefixWidth),
+  );
 
   return (
     <box
@@ -37,7 +45,22 @@ export function DiffFileHeaderRow({
     >
       {/* Clicking the file header jumps the main stream selection without collapsing to a single-file view. */}
       <box style={{ flexDirection: "row" }}>
-        <text fg={theme.text}>{filename}</text>
+        {viewed ? (
+          <text
+            fg={theme.badgeAdded}
+            onMouseUp={
+              onToggleViewed
+                ? (event) => {
+                    event.stopPropagation();
+                    onToggleViewed();
+                  }
+                : undefined
+            }
+          >
+            {"✓ "}
+          </text>
+        ) : null}
+        <text fg={viewed ? theme.muted : theme.text}>{filename}</text>
         {stateLabel && <text fg={theme.muted}>{stateLabel}</text>}
       </box>
       <box

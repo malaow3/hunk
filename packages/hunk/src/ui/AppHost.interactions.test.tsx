@@ -4530,4 +4530,43 @@ describe("App interactions", () => {
       }
     },
   );
+
+  test("Shift-V marks the selected file viewed and folds it, and Shift-V again un-marks and unfolds it", async () => {
+    const bootstrap = createBootstrap();
+    const setup = await testRender(<AppHost bootstrap={bootstrap} />, {
+      width: 120,
+      height: 24,
+      otherModifiersMode: true,
+    });
+
+    try {
+      await flush(setup);
+      let frame = setup.captureCharFrame();
+      expect(frame).toContain("alpha.ts");
+      expect(frame).toContain("export const alpha = 1;");
+
+      // Mark alpha viewed & fold it.
+      await act(async () => {
+        setup.mockInput.pressKey("V", { shift: true });
+      });
+      await flush(setup);
+      frame = setup.captureCharFrame();
+      expect(frame).toContain("✓ alpha.ts");
+      expect(frame).not.toContain("export const alpha = 1;");
+      expect(frame).toContain("beta.ts");
+
+      // Toggling again un-marks alpha and unfolds its diff body.
+      await act(async () => {
+        setup.mockInput.pressKey("V", { shift: true });
+      });
+      await flush(setup);
+      frame = setup.captureCharFrame();
+      expect(frame).not.toContain("✓ alpha.ts");
+      expect(frame).toContain("export const alpha = 1;");
+    } finally {
+      await act(async () => {
+        setup.renderer.destroy();
+      });
+    }
+  });
 });

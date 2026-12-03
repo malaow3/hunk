@@ -59,6 +59,7 @@ import { reviewHunkIndexForLine } from "../../core/review/geometry";
 import type { ReviewAnnotationIndex, ReviewSelectionScope } from "../../core/review/navigation";
 import {
   reviewFileKeysWithRetiredContent,
+  selectIsReviewFileViewed,
   selectNormalizedSelection,
 } from "../../core/review/selectors";
 import {
@@ -503,6 +504,25 @@ export class ReviewSessionHost {
     if (intent) {
       this.applyIntent(intent);
     }
+  }
+
+  /** Toggle the viewed mark on one file, or on the currently selected file when omitted. */
+  toggleFileViewed(fileId?: string) {
+    if (fileId === undefined) {
+      const intent = this.lowerCommand("hunk.review.toggleViewed");
+      if (intent) {
+        this.applyIntent(intent);
+      }
+      return;
+    }
+
+    const fileKey = this.fileKeyFor(fileId);
+    if (!fileKey) {
+      return;
+    }
+
+    const viewed = !selectIsReviewFileViewed(this.store.getSnapshot(), fileKey);
+    this.applyIntent({ type: "files/set-viewed", fileKey, viewed });
   }
 
   /**

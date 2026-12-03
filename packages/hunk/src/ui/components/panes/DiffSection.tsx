@@ -41,6 +41,8 @@ interface DiffSectionProps {
   sourceStatus: FileSourceStatus | undefined;
   tabWidth: number;
   hunkGap: number;
+  viewed?: boolean;
+  folded?: boolean;
   visibleHunkIndexes?: ReadonlySet<number>;
   wrapLines: boolean;
   showHeader: boolean;
@@ -59,6 +61,7 @@ interface DiffSectionProps {
   onRowPlanChange?: (rowPlan: DiffSectionRowPlan, highlighted: boolean) => void;
   onSelect: () => void;
   onToggleGap: (gapKey: string) => void;
+  onToggleViewed?: () => void;
 }
 
 /** Render one file section in the main review stream. */
@@ -83,6 +86,8 @@ function DiffSectionComponent({
   sourceStatus,
   tabWidth,
   hunkGap,
+  viewed = false,
+  folded = false,
   visibleHunkIndexes,
   wrapLines,
   showHeader,
@@ -101,6 +106,7 @@ function DiffSectionComponent({
   onRowPlanChange,
   onSelect,
   onToggleGap,
+  onToggleViewed,
 }: DiffSectionProps) {
   return (
     <box
@@ -152,11 +158,13 @@ function DiffSectionComponent({
           headerLabelWidth={headerLabelWidth}
           headerStatsWidth={headerStatsWidth}
           theme={theme}
+          viewed={viewed}
           onSelect={onSelect}
+          onToggleViewed={onToggleViewed}
         />
       ) : null}
 
-      {fileView ? (
+      {folded ? null : fileView ? (
         <FileView
           file={file}
           fileView={fileView}
@@ -246,6 +254,8 @@ export const DiffSection = memo(DiffSectionComponent, (previous, next) => {
     previous.sourceStatus === next.sourceStatus &&
     previous.tabWidth === next.tabWidth &&
     previous.hunkGap === next.hunkGap &&
+    previous.viewed === next.viewed &&
+    previous.folded === next.folded &&
     previous.visibleHunkIndexes === next.visibleHunkIndexes &&
     previous.wrapLines === next.wrapLines &&
     previous.showHeader === next.showHeader &&

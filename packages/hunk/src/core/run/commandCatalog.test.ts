@@ -235,6 +235,29 @@ describe("app command catalog", () => {
     ).toEqual({ type: "expansion/toggle", fileKey: "alpha", gapId: "before:1" });
   });
 
+  test("lowers the viewed toggle to files/set-viewed for the selected file", () => {
+    const baseState = createTestReviewState(["alpha", "beta"]);
+    expect(
+      lowerAppCommandToReviewIntent(entry("hunk.review.toggleViewed"), {
+        count: 1,
+        state: baseState,
+      }),
+    ).toEqual({ type: "files/set-viewed", fileKey: "alpha", viewed: true });
+
+    const viewedState = {
+      ...baseState,
+      viewedFiles: {
+        alpha: { contentIdentity: baseState.document.files[0]!.contentIdentity },
+      },
+    };
+    expect(
+      lowerAppCommandToReviewIntent(entry("hunk.review.toggleViewed"), {
+        count: 1,
+        state: viewedState,
+      }),
+    ).toEqual({ type: "files/set-viewed", fileKey: "alpha", viewed: false });
+  });
+
   // Intent: an effect with no target is a no-op everywhere rather than one client's guess.
   test("lowers nothing when a semantic effect has nothing to act on", () => {
     expect(

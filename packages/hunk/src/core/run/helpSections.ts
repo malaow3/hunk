@@ -103,6 +103,7 @@ export const HELP_SECTIONS: readonly HelpSectionSpec[] = [
     title: "Review",
     entries: [
       { commandIds: ["hunk.review.focusFilter"], description: "focus file filter" },
+      { commandIds: ["hunk.review.toggleViewed"], description: "mark file viewed and fold" },
       { commandIds: ["hunk.review.startNote"], description: "create review note" },
       { commandIds: ["hunk.review.copySelectedHunk"], description: "copy selected hunk" },
       { commandIds: ["hunk.review.saveNote"], description: "save draft note" },

@@ -41,6 +41,7 @@ export interface BuildAppMenusOptions {
   cursorLine: CursorLine;
   layoutMode: LayoutMode;
   filesPaneVisible: boolean;
+  selectedFileViewed?: boolean;
   showAgentNotes: boolean;
   showHelp: boolean;
   showHunkHeaders: boolean;
@@ -136,6 +137,7 @@ export function buildAppMenus({
   cursorLine,
   layoutMode,
   filesPaneVisible,
+  selectedFileViewed = false,
   showAgentNotes,
   showHelp,
   showHunkHeaders,
@@ -149,6 +151,7 @@ export function buildAppMenus({
       { commandId: "hunk.review.focusFilter", label: "Focus filter" },
       { commandId: "hunk.review.editSelectedFile", label: "Open file in editor" },
       { commandId: "hunk.review.copySelectedHunk", label: "Copy selected hunk" },
+      { commandId: "hunk.review.toggleViewed", label: "Mark file viewed", checked: selectedFileViewed },
       { commandId: "hunk.app.refresh", label: "Reload" },
       { commandId: "hunk.app.openInBrowser", label: "Open in browser" },
       SEPARATOR,

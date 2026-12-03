@@ -35,6 +35,7 @@ import {
 import {
   selectActiveStoredReviewNote,
   selectExpandedGapIdsByFileKey,
+  selectIsReviewFileViewed,
   selectNavigableStoredReviewNotes,
   selectNormalizedSelection,
   selectThreadedStoredReviewNotes,
@@ -231,6 +232,9 @@ export interface TerminalReview {
   selectedHunk: DiffFile["metadata"]["hunks"][number] | undefined;
   selectedHunkIndex: number;
   sourceStatusByFileId: Record<string, FileSourceStatus>;
+  /** File ids currently marked viewed (and folded in the review stream). */
+  viewedFileIds: ReadonlySet<string>;
+  toggleFileViewed: (fileId?: string) => void;
   toggleGap: (fileId: string, gapKey: string) => void;
   toggleSelectedHunkGap: () => void;
   visibleFiles: DiffFile[];
@@ -499,6 +503,16 @@ export function useTerminalReview({
     () => filterFilesByExtensionPresentationScope(userVisibleFiles, presentationScope),
     [presentationScope, userVisibleFiles],
   );
+  const viewedFileIds = useMemo<ReadonlySet<string>>(() => {
+    const next = new Set<string>();
+    for (const file of files) {
+      const fileKey = keyByFileId.get(file.id);
+      if (fileKey && selectIsReviewFileViewed(state, fileKey)) {
+        next.add(file.id);
+      }
+    }
+    return next;
+  }, [files, keyByFileId, state]);
   // Which files and hunks carry notes, for the shared annotated-navigation planner, from the
   // same derivation the host plans canonical moves with.
   const annotations = useMemo(
@@ -516,14 +530,18 @@ export function useTerminalReview({
         // file jumps land on them, while hunk moves pass over them because they add no cursors.
         if (hunkIndexes) {
           const indexes = [...hunkIndexes].sort((left, right) => left - right);
-          return indexes.length > 0
-            ? [{ fileKey, hunkCount: indexes.length, hunkIndexes: indexes }]
-            : [];
+          if (indexes.length === 0) return [];
+          return viewedFileIds.has(file.id)
+            ? [{ fileKey, hunkCount: 0, hunkIndexes: [] }]
+            : [{ fileKey, hunkCount: indexes.length, hunkIndexes: indexes }];
+        }
+        if (viewedFileIds.has(file.id)) {
+          return [{ fileKey, hunkCount: 0, hunkIndexes: [] }];
         }
         const indexes = file.metadata.hunks.map((_hunk, index) => index);
         return [{ fileKey, hunkCount: indexes.length, hunkIndexes: indexes }];
       }),
-    [keyByFileId, visibleFiles, visibleHunkIndexesByFileId],
+    [keyByFileId, viewedFileIds, visibleFiles, visibleHunkIndexesByFileId],
   );
   const projectedNavigation = useMemo(() => {
     const visibleFilesByKey = new Map(
@@ -969,6 +987,12 @@ export function useTerminalReview({
   /** Flip the shared agent note layer, as the catalogued command declares that flip. */
   const toggleAgentNotes = useCallback(() => host.toggleAgentNotes(), [host]);
 
+  /** Mark a file viewed (folding it) or clear its viewed mark (unfolding it). */
+  const toggleFileViewed = useCallback(
+    (fileId?: string) => host.toggleFileViewed(fileId),
+    [host],
+  );
+
   /**
    * Record the line-cursor bookkeeping that follows one gap toggle the host applied.
    *
@@ -1264,6 +1288,8 @@ export function useTerminalReview({
     selectVisibleHunk,
     setShowAgentNotes,
     toggleAgentNotes,
+    toggleFileViewed,
+    viewedFileIds,
     startUserNote,
     startUserNoteEdit,
     startUserNoteReply,
